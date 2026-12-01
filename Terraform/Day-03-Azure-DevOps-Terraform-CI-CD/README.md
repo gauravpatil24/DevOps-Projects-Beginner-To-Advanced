@@ -18,29 +18,29 @@ This is a reference implementation. It does not provision Azure resources.
 
 ## 1. Pipeline architecture
 
-\`\`\`text
-Developer push / pull request
-             |
-             v
-      Stage 1: Validate
-      - terraform fmt
-      - terraform init -backend=false
-      - terraform validate
-             |
-             v
-      Stage 2: Plan (main only)
-      - Azure WIF authentication
-      - terraform init
-      - terraform plan -out=tfplan
-      - publish terraform-plan artifact
-             |
-             v
-      Stage 3: Apply (main only)
-      - protected environment approval
-      - download artifact from same run
-      - terraform init
-      - terraform apply tfplan
-\`\`\`
+```mermaid
+flowchart TD
+    A["Developer push or pull request"] --> B["Stage 1: Validate"]
+    B --> B1["terraform fmt -check"]
+    B1 --> B2["terraform init -backend=false"]
+    B2 --> B3["terraform validate"]
+
+    B3 --> C{"Main branch run?"}
+    C -->|No| D["Finish: no deployment credentials"]
+    C -->|Yes| E["Stage 2: Plan"]
+
+    E --> E1["AzureCLI@2 + WIF"]
+    E1 --> E2["terraform init with Azure Blob backend"]
+    E2 --> E3["terraform plan -out=tfplan"]
+    E3 --> F["Publish terraform-plan artifact"]
+
+    F --> G["Protected environment approval"]
+    G --> H["Stage 3: Apply"]
+    H --> H1["Download artifact from same run"]
+    H1 --> H2["terraform init"]
+    H2 --> H3["terraform apply tfplan"]
+    H3 --> I["Updated state in Azure Blob Storage"]
+```
 
 | Event | Validate | Plan | Apply |
 |---|---:|---:|---:|
@@ -56,15 +56,15 @@ Prepare:
 
 1. An Azure subscription and Azure DevOps project.
 2. A Git repository connected to Azure Pipelines.
-3. A Terraform root module in the \`infra/\` directory.
+3. A Terraform root module in the `infra/` directory.
 4. An Azure Storage Account and private Blob container for remote state.
 5. An Azure Resource Manager service connection configured with Workload Identity Federation.
-6. The Microsoft DevLabs Terraform extension, which provides \`TerraformInstaller@1\`.
-7. An Azure DevOps Environment named \`terraform-dev\`, with approval checks configured.
+6. The Microsoft DevLabs Terraform extension, which provides `TerraformInstaller@1`.
+7. An Azure DevOps Environment named `terraform-dev`, with approval checks configured.
 
 Example repository structure:
 
-\`\`\`text
+```text
 application-repository/
 ├── infra/
 │   ├── main.tf
@@ -74,7 +74,7 @@ application-repository/
 │   └── .terraform.lock.hcl
 ├── azure-pipelines-terraform.yml
 └── .gitignore
-\`\`\`
+```
 
 Change the working directory in the pipeline if your Terraform root module is stored elsewhere.
 
@@ -82,16 +82,16 @@ Change the working directory in the pipeline if your Terraform root module is st
 
 The pipeline must use shared remote state. Do not rely on a local state file on a Microsoft-hosted agent: hosted agents are temporary and later jobs can run on different machines.
 
-Example backend configuration in \`infra/versions.tf\`:
+Example backend configuration in `infra/versions.tf`:
 
-\`\`\`hcl
+```hcl
 terraform {
   required_version = ">= 1.11.0, < 2.0.0"
 
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 5.14"
+      version = "~> 5.14.0"
     }
   }
 
@@ -109,7 +109,7 @@ terraform {
 provider "azurerm" {
   features {}
 }
-\`\`\`
+```
 
 Replace the example backend values with your actual state-storage details. Bootstrap the backend infrastructure separately before running this pipeline.
 
@@ -132,7 +132,7 @@ In Azure DevOps:
 2. Select **New service connection → Azure Resource Manager**.
 3. Choose Workload Identity Federation and the automatic configuration option where available.
 4. Select the subscription and scope.
-5. Name the connection \`sc-terraform-wif\`.
+5. Name the connection `sc-terraform-wif`.
 6. Save and verify the connection.
 
 ### Minimum permissions
@@ -146,6 +146,8 @@ Assign Blob data-plane permissions at the narrowest practical scope. Do not gran
 
 The AzureRM provider and AzureRM backend use the Azure DevOps OIDC request flow. The AzureCLI task activates the service connection and exposes its service-connection context to the task environment.
 
+Azure DevOps ID tokens are short-lived (approximately five minutes). For longer Terraform operations, use a provider, backend and Terraform CLI version that support ID-token refresh. The pipeline passes the request token and request URL, while AzureCLI@2 supplies the service connection ID through `AZURESUBSCRIPTION_SERVICE_CONNECTION_ID`. Terraform can then request a fresh ID token when needed. Do not print these values or enable shell tracing while handling them.
+
 ## 5. Configure the protected environment
 
 Create an Azure DevOps Environment:
@@ -154,9 +156,9 @@ Create an Azure DevOps Environment:
 
 Name it:
 
-\`\`\`text
+```text
 terraform-dev
-\`\`\`
+```
 
 Open the environment's **Approvals and checks** and add an **Approvals** check. Add the required approvers, configure a timeout, and consider preventing the requester from approving their own deployment.
 
@@ -164,20 +166,20 @@ Approval checks are configured outside YAML by the resource owner. The deploymen
 
 ## 6. Complete Azure DevOps YAML pipeline
 
-Create \`azure-pipelines-terraform.yml\` at the repository root.
+Create `azure-pipelines-terraform.yml` at the repository root.
 
 The example uses:
 
 - Terraform CLI 1.11.4
 - AzureRM provider 5.14.x
 - Ubuntu 24.04 hosted agents
-- Service connection \`sc-terraform-wif\`
-- Terraform root module \`infra/\`
-- Protected environment \`terraform-dev\`
+- Service connection `sc-terraform-wif`
+- Terraform root module `infra/`
+- Protected environment `terraform-dev`
 
-Install the Microsoft DevLabs Terraform extension so \`TerraformInstaller@1\` is available.
+Install the Microsoft DevLabs Terraform extension so `TerraformInstaller@1` is available.
 
-\`\`\`yaml
+```yaml
 trigger:
   branches:
     include:
@@ -187,6 +189,9 @@ pr:
   branches:
     include:
       - main
+
+# Important: YAML pr: triggers apply to GitHub and Bitbucket Cloud.
+# For Azure Repos Git, configure a Build Validation branch policy on main.
 
 variables:
   terraformVersion: '1.11.4'
@@ -274,6 +279,12 @@ stages:
             inlineScript: |
               set -euo pipefail
 
+              : "${servicePrincipalId:?AzureCLI did not expose servicePrincipalId}"
+              : "${tenantId:?AzureCLI did not expose tenantId}"
+              : "${AZURESUBSCRIPTION_SERVICE_CONNECTION_ID:?AzureCLI did not expose service connection ID}"
+              : "${ARM_OIDC_REQUEST_TOKEN:?System.AccessToken was not mapped}"
+              : "${ARM_OIDC_REQUEST_URL:?System.OidcRequestUri was not mapped}"
+
               export ARM_CLIENT_ID="$servicePrincipalId"
               export ARM_TENANT_ID="$tenantId"
               export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
@@ -358,6 +369,12 @@ stages:
                   inlineScript: |
                     set -euo pipefail
 
+                    : "${servicePrincipalId:?AzureCLI did not expose servicePrincipalId}"
+                    : "${tenantId:?AzureCLI did not expose tenantId}"
+                    : "${AZURESUBSCRIPTION_SERVICE_CONNECTION_ID:?AzureCLI did not expose service connection ID}"
+                    : "${ARM_OIDC_REQUEST_TOKEN:?System.AccessToken was not mapped}"
+                    : "${ARM_OIDC_REQUEST_URL:?System.OidcRequestUri was not mapped}"
+
                     export ARM_CLIENT_ID="$servicePrincipalId"
                     export ARM_TENANT_ID="$tenantId"
                     export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
@@ -378,6 +395,7 @@ stages:
                     # A saved plan does not require -auto-approve.
                     terraform apply \
                       -input=false \
+                      -lock-timeout=5m \
                       "$PLAN_FILE"
 
                 env:
@@ -386,7 +404,7 @@ stages:
                   ARM_USE_CLI: 'false'
                   ARM_OIDC_REQUEST_TOKEN: $(System.AccessToken)
                   ARM_OIDC_REQUEST_URL: $(System.OidcRequestUri)
-\`\`\`
+```
 
 ## 7. Understand each stage
 
@@ -394,27 +412,27 @@ stages:
 
 This stage does not need Azure authentication.
 
-- \`terraform fmt -check -recursive\` checks formatting and fails if changes are required.
-- \`terraform init -backend=false\` downloads providers and modules without initializing the remote backend.
-- \`terraform validate\` checks the syntax and internal consistency of the configuration.
+- `terraform fmt -check -recursive` checks formatting and fails if changes are required.
+- `terraform init -backend=false` downloads providers and modules without initializing the remote backend.
+- `terraform validate` checks the syntax and internal consistency of the configuration.
 
 This lets pull-request validation run without granting the PR pipeline access to Azure state.
 
 ### Stage 2: Plan
 
-This stage runs only for commits to \`main\`.
+This stage runs only for commits to `main`.
 
 The AzureCLI task activates the service connection. The script exports the client and tenant context, and AzureRM uses the OIDC request token, request URL and service connection ID.
 
-- \`terraform init\` initializes the Azure Blob backend and provider dependencies.
-- \`terraform plan -out=...\` creates a saved binary plan.
-- \`PublishPipelineArtifact@1\` publishes the plan for the next stage.
+- `terraform init` initializes the Azure Blob backend and provider dependencies.
+- `terraform plan -out=...` creates a saved binary plan.
+- `PublishPipelineArtifact@1` publishes the plan for the next stage.
 
-Without \`-out\`, Terraform displays a human-readable plan but does not save a binary plan for a later apply.
+Without `-out`, Terraform displays a human-readable plan but does not save a binary plan for a later apply.
 
 ### Stage 3: Apply
 
-The deployment job references the protected \`terraform-dev\` environment.
+The deployment job references the protected `terraform-dev` environment.
 
 After its approval checks pass:
 
@@ -437,7 +455,17 @@ These files serve different purposes.
 | Supports state locking | Passed from Plan to Apply |
 | Updated after successful apply | Does not replace state |
 
-A saved Terraform plan can contain sensitive values and configuration details. Treat \`tfplan\` as sensitive:
+A saved plan is tied to the Terraform configuration and provider selections used to create it. For a reliable deployment, the Apply stage must use:
+
+- The same source commit as the Plan stage.
+- The same Terraform CLI version.
+- The same `.terraform.lock.hcl` provider selections.
+- The same Terraform module sources and backend configuration.
+- The artifact produced by the same pipeline run.
+
+This example checks out the pipeline commit, uses the same `terraformVersion` variable and downloads the `terraform-plan` artifact from the current run. Do not reuse a plan artifact from an unrelated run or apply it against a different configuration revision.
+
+A saved Terraform plan can contain sensitive values and configuration details. Treat `tfplan` as sensitive:
 
 - Restrict who can download pipeline artifacts.
 - Apply appropriate pipeline run retention.
@@ -450,7 +478,7 @@ A saved Terraform plan can contain sensitive values and configuration details. T
 
 Example:
 
-\`\`\`text
+```text
 10:00 - Terraform Plan
         2 resources to add
         1 resource to update
@@ -466,13 +494,13 @@ Example:
              |
              v
         Apply saved plan
-\`\`\`
+```
 
 The Apply stage consumes the same saved plan from the Plan stage.
 
 If another Terraform operation changes remote state while approval is pending, the saved plan can become stale. Terraform rejects a stale plan rather than silently applying an outdated proposal.
 
-In that situation, rerun the pipeline to generate and review a fresh plan. Do not bypass this protection with \`-lock=false\` or \`-refresh=false\` as a routine workaround.
+In that situation, rerun the pipeline to generate and review a fresh plan. Do not bypass this protection with `-lock=false` or `-refresh=false` as a routine workaround.
 
 ## 10. Protect the Azure service connection
 
@@ -483,8 +511,8 @@ Use Azure DevOps resource-level security:
 1. Open **Project Settings → Service connections**.
 2. Restrict permission to the intended pipeline.
 3. Add a Branch control check where appropriate.
-4. Allow only the protected \`refs/heads/main\` branch for deployment access.
-5. Protect \`main\` with suitable repository policies.
+4. Allow only the protected `refs/heads/main` branch for deployment access.
+5. Protect `main` with suitable repository policies.
 
 Ensure the pipeline job identity has only the permissions needed to request OIDC tokens and access the required resources.
 
@@ -506,11 +534,16 @@ An environment lock does not protect against every external Terraform operation.
 | Error / symptom | Likely cause | What to check |
 |---|---|---|
 | Terraform command not found | Terraform not installed | Verify TerraformInstaller task |
-| \`terraform fmt\` fails | Formatting differences | Run \`terraform fmt -recursive\` |
-| Provider lock-file error | Missing or changed lock file | Commit \`.terraform.lock.hcl\` |
+| `terraform fmt` fails | Formatting differences | Run `terraform fmt -recursive` |
+| Provider lock-file error | Missing or changed lock file | Commit `.terraform.lock.hcl` |
 | Backend initialization fails | Incorrect backend configuration | Check storage account, container and key |
 | HTTP 403 on state access | Missing Blob data-plane permissions | Check Storage Blob Data Contributor |
 | OIDC authentication failure | Incorrect federated trust or missing OIDC request variables | Check service connection and WIF configuration |
+| `AADSTS700024` or token-expiry error | OIDC assertion expired or token refresh is not configured correctly | Verify Terraform CLI/provider/backend refresh support and OIDC request variables |
+| Federated identity credential mismatch | Issuer, subject or audience does not match | Compare the Azure DevOps service connection details with the federated credential in Microsoft Entra ID |
+| `terraform init -lockfile=readonly` fails on a clean agent | Lock file is missing or lacks a required provider checksum | Generate the lock file for the target platform and commit `.terraform.lock.hcl` |
+| State access returns HTTP 403 | Missing Blob data-plane permission | Check Storage Blob Data Contributor at the state container |
+| Resource deployment returns HTTP 403 | Insufficient Azure Resource Manager permissions | Check the identity's role at the target resource scope |
 | Service connection not found | Pipeline not authorized or wrong connection name | Check service connection permissions |
 | Plan artifact missing | Incorrect artifact name or path | Compare publish and download steps |
 | Saved plan is stale | Remote state changed after planning | Generate a fresh plan |
@@ -521,15 +554,15 @@ An environment lock does not protect against every external Terraform operation.
 
 Do not commit Terraform runtime data or saved plans.
 
-\`\`\`gitignore
+```gitignore
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
 crash.log
-\`\`\`
+```
 
-Commit \`.terraform.lock.hcl\` so the pipeline uses consistent provider selections.
+Commit `.terraform.lock.hcl` so the pipeline uses consistent provider selections.
 
 Never store service principal secrets or storage account keys in source control.
 
@@ -537,12 +570,12 @@ Never store service principal secrets or storage account keys in source control.
 
 Before pushing a Terraform change:
 
-\`\`\`bash
+```bash
 terraform fmt -recursive
 terraform init
 terraform validate
 terraform plan -out=tfplan
-\`\`\`
+```
 
 Review the plan carefully before applying it.
 
@@ -553,7 +586,7 @@ The CI/CD pipeline uses the same Terraform workflow but adds centralized state, 
 - Prefer Workload Identity Federation over long-lived client secrets.
 - Keep the Azure backend outside the infrastructure it manages.
 - Use separate state keys and permissions for environments.
-- Commit \`.terraform.lock.hcl\`.
+- Commit `.terraform.lock.hcl`.
 - Pin the Terraform CLI version.
 - Restrict service connection access to trusted pipelines.
 - Run PR validation without Azure credentials.
@@ -562,7 +595,7 @@ The CI/CD pipeline uses the same Terraform workflow but adds centralized state, 
 - Treat plan files and state as sensitive.
 - Use protected environments and deployment checks.
 - Re-plan if state changes make the saved plan stale.
-- Never use \`-auto-approve\` as a substitute for a proper approval process.
+- Never use `-auto-approve` as a substitute for a proper approval process.
 
 ## 16. Interview questions
 
