@@ -115,10 +115,11 @@ Create the following structure:
 Day-02-Reusable-Azure-Network-Module/
 |
 |-- versions.tf
+|-- providers.tf
 |-- main.tf
 |-- variables.tf
 |-- outputs.tf
-|-- terraform.tfvars
+|-- terraform.tfvars.example
 |
 |-- modules/
     |
@@ -132,11 +133,12 @@ What each file does:
 
 | File | Purpose |
 |---|---|
-| versions.tf | Defines Terraform and provider requirements |
+| versions.tf | Defines Terraform and AzureRM provider version requirements |
+| providers.tf | Configures the AzureRM provider |
 | main.tf | Creates the Resource Group and calls the child module |
 | variables.tf | Declares root module inputs |
 | outputs.tf | Exposes useful values from the root module |
-| terraform.tfvars | Supplies environment-specific values |
+| terraform.tfvars.example | Provides safe example values to copy into a local terraform.tfvars file |
 | modules/network/main.tf | Creates the VNet and subnets |
 | modules/network/variables.tf | Defines inputs accepted by the network module |
 | modules/network/outputs.tf | Returns VNet and subnet IDs |
@@ -152,11 +154,15 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 5.0"
+      version = "~> 5.14.0"
     }
   }
 }
+```
 
+File: `providers.tf`
+
+```hcl
 provider "azurerm" {
   features {}
 }
@@ -471,7 +477,9 @@ terraform output
 
 ## 11. Supply Environment-Specific Values
 
-File: `terraform.tfvars`
+File: `terraform.tfvars.example`
+
+Copy this example file to `terraform.tfvars` in your local working directory. The real `terraform.tfvars` file is intentionally not committed.
 
 ```hcl
 resource_group_name = "rg-terraform-modules-dev"
@@ -670,6 +678,23 @@ terraform output
 ```
 
 You should be able to see the VNet ID and subnet IDs.
+
+## 14A. Git Hygiene
+
+Do not commit Terraform runtime data, state files, saved plans or your local `terraform.tfvars` file.
+
+Example `.gitignore` entries:
+
+```gitignore
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+crash.log
+```
+
+Commit `.terraform.lock.hcl` after running `terraform init` so that the selected provider version and checksums are shared with the team.
 
 ## 16. How Does This Help in a Real Project?
 
