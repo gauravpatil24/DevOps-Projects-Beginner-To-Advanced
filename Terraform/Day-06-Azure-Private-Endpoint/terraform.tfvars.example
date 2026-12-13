@@ -1,0 +1,14 @@
+resource_group_name = "rg-terraform-modules-dev"
+virtual_network_name = "vnet-dev"
+
+private_endpoint_subnet_name             = "snet-private-endpoints"
+private_endpoint_subnet_address_prefixes = ["10.20.3.0/24"]
+
+# Replace with a globally unique Storage Account name.
+storage_account_name = "stprivatedev12345"
+
+tags = {
+  Environment = "dev"
+  ManagedBy   = "Terraform"
+  Project     = "Day-06-Private-Endpoint"
+}
