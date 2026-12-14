@@ -17,3 +17,13 @@ output "private_endpoint_subnet_id" {
   description = "Resource ID of the dedicated Private Endpoint subnet"
   value       = azurerm_subnet.private_endpoints.id
 }
+
+output "private_endpoint_id" {
+  description = "Resource ID of the Blob Private Endpoint"
+  value       = azurerm_private_endpoint.storage_blob.id
+}
+
+output "private_endpoint_private_ip" {
+  description = "Private IP assigned to the Blob Private Endpoint"
+  value       = azurerm_private_endpoint.storage_blob.private_service_connection[0].private_ip_address
+}
