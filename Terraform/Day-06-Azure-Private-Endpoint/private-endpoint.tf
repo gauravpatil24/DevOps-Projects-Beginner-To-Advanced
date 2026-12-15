@@ -11,5 +11,10 @@ resource "azurerm_private_endpoint" "storage_blob" {
     is_manual_connection           = false
   }
 
+  private_dns_zone_group {
+    name                 = "blob-private-dns-zone-group"
+    private_dns_zone_ids = [azurerm_private_dns_zone.blob.id]
+  }
+
   tags = var.tags
 }
