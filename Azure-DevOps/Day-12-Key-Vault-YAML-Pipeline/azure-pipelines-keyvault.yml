@@ -1,0 +1,33 @@
+# Day 12: Retrieve a selected secret from Azure Key Vault.
+# Replace the agent pool and Key Vault placeholders before running.
+# The self-hosted agent must have private DNS and network access to the vault.
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  name: 'YOUR_PRIVATE_AGENT_POOL'
+
+steps:
+  - checkout: self
+
+  - task: AzureKeyVault@2
+    displayName: 'Retrieve selected secret from Azure Key Vault'
+    inputs:
+      azureSubscription: 'sc-keyvault-wif'
+      KeyVaultName: 'YOUR_KEY_VAULT_NAME'
+      SecretsFilter: 'appPassword'
+      RunAsPreJob: false
+
+  # The value is mapped into the task environment, but is never printed.
+  - pwsh: |
+      if ([string]::IsNullOrWhiteSpace($env:APP_PASSWORD)) {
+        throw "The expected secret was not available to this task."
+      }
+
+      Write-Host "Secret retrieval and environment mapping succeeded."
+    displayName: 'Verify secret is available without displaying it'
+    env:
+      APP_PASSWORD: $(appPassword)
