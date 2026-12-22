@@ -1,0 +1,38 @@
+# Day 13: Consume a Key Vault secret safely in a deployment smoke test.
+# Replace the agent pool, vault name, service connection and API settings.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - Azure-DevOps/Day-13-Secure-Secret-Consumption/*
+
+pool:
+  name: 'YOUR_PRIVATE_AGENT_POOL'
+
+variables:
+  API_BASE_URL: 'https://YOUR_API_HOST'
+  API_USERNAME: 'YOUR_API_USERNAME'
+  API_HEALTH_PATH: '/health'
+
+steps:
+  - checkout: self
+
+  - task: AzureKeyVault@2
+    displayName: 'Retrieve API password from Key Vault'
+    inputs:
+      azureSubscription: 'sc-keyvault-wif'
+      KeyVaultName: 'YOUR_KEY_VAULT_NAME'
+      SecretsFilter: 'appPassword'
+      RunAsPreJob: false
+
+  - pwsh: |
+      & "$(Build.SourcesDirectory)/Azure-DevOps/Day-13-Secure-Secret-Consumption/scripts/smoke-test.ps1"
+    displayName: 'Run authenticated API smoke test'
+    env:
+      API_BASE_URL: $(API_BASE_URL)
+      API_USERNAME: $(API_USERNAME)
+      API_HEALTH_PATH: $(API_HEALTH_PATH)
+      APP_PASSWORD: $(appPassword)
