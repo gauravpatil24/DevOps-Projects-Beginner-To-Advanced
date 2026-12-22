@@ -7,7 +7,7 @@ trigger:
       - main
   paths:
     include:
-      - Azure-DevOps/Day-13-Secure-Secret-Consumption/*
+      - Azure-DevOps/Day-13-Secure-Secret-Consumption/**
 
 pool:
   name: 'YOUR_PRIVATE_AGENT_POOL'
