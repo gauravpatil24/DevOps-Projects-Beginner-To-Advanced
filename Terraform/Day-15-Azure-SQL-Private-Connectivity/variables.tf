@@ -30,6 +30,7 @@ variable "sql_admin_password" {
   description = "SQL administrator password. Supply through TF_VAR_sql_admin_password; do not commit it in a tfvars file."
   type        = string
   sensitive   = true
+  ephemeral   = true
 }
 
 variable "sql_admin_password_version" {
