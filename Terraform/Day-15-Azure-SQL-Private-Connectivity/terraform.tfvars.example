@@ -1,0 +1,14 @@
+# Copy this file to terraform.tfvars and update the values.
+# Do not add SQL passwords or other secrets to this file.
+
+resource_group_name = "rg-terraform-modules-dev"
+sql_server_name     = "sql-youruniquevalue"
+sql_database_name   = "appdb"
+sql_admin_login     = "sqladminuser"
+database_sku_name   = "Basic"
+
+tags = {
+  environment = "lab"
+  project     = "azure-sql-private-connectivity"
+  managed_by  = "terraform"
+}
