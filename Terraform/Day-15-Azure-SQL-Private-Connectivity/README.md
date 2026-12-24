@@ -30,7 +30,7 @@ The next stage will connect the SQL server through the `sqlServer` Private Link 
 
 ## Prerequisites
 
-- Terraform 1.5 or later.
+- Terraform 1.11 or later (required for ephemeral variables and write-only resource arguments).
 - Azure CLI installed and authenticated.
 - An Azure subscription with the `Microsoft.Sql` resource provider registered.
 - Permission to create Azure SQL resources in the existing Resource Group.
@@ -76,8 +76,9 @@ Set the administrator password as an environment variable rather than writing it
 PowerShell:
 
 ```powershell
-$env:TF_VAR_sql_admin_password = Read-Host "Enter SQL administrator password" -AsSecureString |
-  ConvertFrom-SecureString -AsPlainText
+$securePassword = Read-Host "Enter SQL administrator password" -AsSecureString
+$env:TF_VAR_sql_admin_password = [System.Net.NetworkCredential]::new("", $securePassword).Password
+Remove-Variable securePassword
 ```
 
 Bash:
@@ -90,7 +91,7 @@ echo
 
 The SQL administrator login is supplied in `terraform.tfvars`. Do not use a personal email address, real person's name, or other confidential information as the login.
 
-The configuration uses the provider's write-only `administrator_login_password_wo` argument. This avoids storing the password value in Terraform state. Protect the state file anyway: it can contain other sensitive infrastructure metadata.
+The password variable is marked ephemeral and is passed to AzureRM's write-only `administrator_login_password_wo` argument. With Terraform 1.11 or later, the password is not written to Terraform state or saved plan files. Protect the state file anyway: it can contain other sensitive infrastructure metadata.
 
 ## Validate and review
 
@@ -103,7 +104,7 @@ terraform validate
 terraform plan -out=tfplan
 ```
 
-Review the plan before applying it. It should create one SQL logical server and one database, and read the existing Resource Group.
+Review the plan before applying it. It should create one SQL logical server and one database, and read the existing Resource Group. The password should appear as a write-only attribute, not as a literal value.
 
 Apply only after checking the plan:
 
@@ -140,7 +141,7 @@ Because public network access is disabled, a connection attempt through the publ
 
 - Do not enable public network access just to make a local connection work. Complete the private connectivity stage instead.
 - Do not commit `terraform.tfvars`, state files, plan files, passwords or credentials.
-- The password is supplied through an environment variable and the AzureRM write-only password argument. Increment `sql_admin_password_version` when rotating it.
+- The password is supplied through an ephemeral environment variable and a write-only provider argument. Increment `sql_admin_password_version` when rotating it.
 - A Basic database is selected to keep this learning exercise small, but Azure SQL pricing varies by region and configuration. Check current pricing before applying resources.
 - The SQL logical server and database are billable resources. Destroy them when the lab is complete if you do not need them.
 
