@@ -4,6 +4,18 @@ variable "resource_group_name" {
   default     = "rg-terraform-modules-dev"
 }
 
+variable "virtual_network_name" {
+  description = "Existing VNet that will be linked to the SQL Private DNS zone."
+  type        = string
+  default     = "vnet-dev"
+}
+
+variable "private_endpoint_subnet_name" {
+  description = "Existing dedicated subnet for Private Endpoints."
+  type        = string
+  default     = "snet-private-endpoints"
+}
+
 variable "sql_server_name" {
   description = "Globally unique Azure SQL logical server name (3-63 lowercase letters, numbers, or hyphens)."
   type        = string
