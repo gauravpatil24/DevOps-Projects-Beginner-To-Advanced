@@ -1,3 +1,14 @@
+data "azurerm_virtual_network" "existing" {
+  name                = var.virtual_network_name
+  resource_group_name = data.azurerm_resource_group.existing.name
+}
+
+data "azurerm_subnet" "private_endpoints" {
+  name                 = var.private_endpoint_subnet_name
+  virtual_network_name = data.azurerm_virtual_network.existing.name
+  resource_group_name  = data.azurerm_resource_group.existing.name
+}
+
 resource "azurerm_private_endpoint" "sql" {
   name                = "pe-${var.sql_server_name}"
   location            = data.azurerm_resource_group.existing.location
