@@ -1,0 +1,16 @@
+resource_group_name          = "rg-terraform-modules-dev"
+virtual_network_name         = "vnet-dev"
+private_endpoint_subnet_name = "snet-private-endpoints"
+
+# Replace with a globally unique Key Vault name (3-24 characters).
+key_vault_name = "kv-private-demo-12345"
+
+# Replace with the Microsoft Entra object ID of the user, group or
+# service principal that should be able to read secrets in this vault.
+principal_object_id = "00000000-0000-0000-0000-000000000000"
+
+tags = {
+  Environment = "dev"
+  ManagedBy   = "Terraform"
+  Project     = "Day-09-Key-Vault-Private-Endpoint"
+}

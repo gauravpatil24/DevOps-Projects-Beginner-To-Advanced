@@ -1,0 +1,13 @@
+resource_group_name = "rg-terraform-modules-dev"
+vnet_name           = "vnet-dev"
+
+app_subnet_name  = "app"
+data_subnet_name = "data"
+
+environment = "dev"
+
+tags = {
+  Environment = "dev"
+  ManagedBy   = "Terraform"
+  Project     = "Day-04-NSG"
+}

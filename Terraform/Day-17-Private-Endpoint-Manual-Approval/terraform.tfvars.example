@@ -1,0 +1,12 @@
+resource_group_name          = "rg-terraform-modules-dev"
+storage_account_name         = "replacewithyourstorage"
+virtual_network_name         = "vnet-dev"
+private_endpoint_subnet_name = "snet-private-endpoints"
+
+request_message = "Please approve this Blob Private Endpoint for the application workload."
+
+tags = {
+  environment = "lab"
+  project     = "private-endpoint-manual-approval"
+  managed_by  = "terraform"
+}

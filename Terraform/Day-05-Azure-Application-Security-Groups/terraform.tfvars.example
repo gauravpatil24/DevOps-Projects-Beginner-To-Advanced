@@ -1,0 +1,19 @@
+resource_group_name = "rg-terraform-modules-dev"
+location            = "Central India"
+environment         = "dev"
+
+# Replace these placeholders with real NIC resource IDs in the same region.
+# The NICs must already exist and must not have conflicting ASG/NSG ownership.
+app_nic_ids = [
+  "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Network/networkInterfaces/<app-nic-name>"
+]
+
+data_nic_ids = [
+  "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Network/networkInterfaces/<data-nic-name>"
+]
+
+tags = {
+  Environment = "dev"
+  ManagedBy   = "Terraform"
+  Project     = "Day-05-ASG"
+}
